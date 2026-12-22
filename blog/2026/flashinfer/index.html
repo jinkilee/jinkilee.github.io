@@ -24,7 +24,7 @@
     <span class="n">seqlen_info</span><span class="p">.</span><span class="nf">update</span><span class="p">()</span>    <span class="c1"># 시퀀스 길이를 업데이트
 </span>    <span class="n">attn</span><span class="p">.</span><span class="nf">plan</span><span class="p">(</span><span class="n">seqlen_info</span><span class="p">)</span>  <span class="c1"># CPU: 이번 step 스케줄 계산 -&gt; workspace buffer에 복사
 </span>    <span class="n">g</span><span class="p">.</span><span class="nf">replay</span><span class="p">()</span>              <span class="c1"># GPU: 녹화본 재생
-</span></code></pre></div></div> <p>준비단계에서 AttentionWrapper 선언한 시점에 커널은 정해진다. 이거를 .run을 통해서 cuda graph에 녹화한다. 그리고 생성된 루프에서 g.replay()를 통해서 launch가 실행되는 개념이다.</p> <h4 id="4-programming-api">4. Programming API</h4> <p>FlashInfer에서는 API를 제공한다. 즉, 1, 2, 3번에서 말한 최적화 기법을 직접 사용할 수 있도록 하는 API를 제공한다는 것이다. 이로 인하여 최신의 SGLang이나 vLLM에서는 FlashInfer를 기반으로 커널들이 구현되어 있다고 한다.</p> </div> </article> <br> <hr> <br> <h2 class="text-3xl font-semibold mb-4 mt-12">Enjoy Reading This Article?</h2> <p class="mb-2">Here are some more articles you might like to read next:</p> <ul class="list-disc pl-7 my-3 space-y-2 marker:text-[var(--global-theme-color)]"> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/pagedattention/">PagedAttention 읽어보기</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/distserve/">DistServe 읽어보기</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/docker-dev-environment/">How I use Docker for GPU/NPU dev environments</a> </li> </ul> </div> </div> <footer class="sticky-bottom mt-5" role="contentinfo"> <div class="container"> © Copyright 2026 Jinki Lee. Powered by <a href="https://jekyllrb.com/" target="_blank" rel="external nofollow noopener">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio" rel="external nofollow noopener" target="_blank">al-folio</a> theme. Hosted by <a href="https://pages.github.com/" target="_blank" rel="external nofollow noopener">GitHub Pages</a>. </div> </footer> <script>
+</span></code></pre></div></div> <p>준비단계에서 AttentionWrapper 선언한 시점에 커널은 정해진다. 이거를 .run을 통해서 cuda graph에 녹화한다. 그리고 생성된 루프에서 g.replay()를 통해서 launch가 실행되는 개념이다.</p> <h4 id="4-programming-api">4. Programming API</h4> <p>FlashInfer에서는 API를 제공한다. 즉, 1, 2, 3번에서 말한 최적화 기법을 직접 사용할 수 있도록 하는 API를 제공한다는 것이다. 이로 인하여 최신의 SGLang이나 vLLM에서는 FlashInfer를 기반으로 커널들이 구현되어 있다고 한다.</p> </div> </article> <br> <hr> <br> <h2 class="text-3xl font-semibold mb-4 mt-12">Enjoy Reading This Article?</h2> <p class="mb-2">Here are some more articles you might like to read next:</p> <ul class="list-disc pl-7 my-3 space-y-2 marker:text-[var(--global-theme-color)]"> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/attention-variations/">Attention Variations (MHA, MQA, GQA)</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/pagedattention/">PagedAttention 읽어보기</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/distserve/">DistServe 읽어보기</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/docker-dev-environment/">How I use Docker for GPU/NPU dev environments</a> </li> </ul> </div> </div> <footer class="sticky-bottom mt-5" role="contentinfo"> <div class="container"> © Copyright 2026 Jinki Lee. Powered by <a href="https://jekyllrb.com/" target="_blank" rel="external nofollow noopener">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio" rel="external nofollow noopener" target="_blank">al-folio</a> theme. Hosted by <a href="https://pages.github.com/" target="_blank" rel="external nofollow noopener">GitHub Pages</a>. </div> </footer> <script>
   window.alFolio = {
     compatBootstrap: false
   };
@@ -70,7 +70,18 @@ ninja.data = [{
           handler: () => {
             window.location.href = "/cv/";
           },
-        },{id: "post-flashinfer-읽어보기",
+        },{id: "post-attention-variations-mha-mqa-gqa",
+        
+          title: "Attention Variations (MHA, MQA, GQA)",
+        
+        description: "MHA, MQA, GQA를 레이어별 Q, K, V shape으로 비교하며 KV Cache를 줄이는 방향 살펴보기",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/attention-variations/";
+          
+        },
+      },{id: "post-flashinfer-읽어보기",
         
           title: "FlashInfer 읽어보기",
         

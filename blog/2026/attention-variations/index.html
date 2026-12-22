@@ -1,0 +1,187 @@
+<!DOCTYPE html> <html lang="en"> <head> <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"> <meta charset="utf-8"> <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"> <meta http-equiv="X-UA-Compatible" content="IE=edge"> <title> Attention Variations (MHA, MQA, GQA) | Jinki Lee </title> <meta name="author" content="Jinki Lee"> <meta name="description" content="MHA, MQA, GQA를 레이어별 Q, K, V shape으로 비교하며 KV Cache를 줄이는 방향 살펴보기"> <meta name="keywords" content="AI inference, TensorRT, Triton, CUDA, NPU, GPU optimization"> <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; font-src 'self' data: https:; media-src 'self' https:; frame-src 'self' https:; connect-src 'self' https:;"> <style>
+  :root {
+    --max-content-width: 930px;
+  }
+</style> <link rel="stylesheet" href="/assets/css/tailwind.css?v=50c64c15cbb9fd1ce6056fdb8bcb4b62"> <link defer rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.2.0/css/all.min.css" integrity="sha256-MVopmdyC2tYTiJ8wlktf0uh0v4NgT+vNdyVFepi7Q0c=" crossorigin="anonymous"> <link defer rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.5/css/academicons.min.css" integrity="sha256-SzrCOBJbGVFMahewkgjwnApaV2+av1DwMAA+/QGLyZw=" crossorigin="anonymous"> <link defer rel="stylesheet" href="https://cdn.jsdelivr.net/npm/scholar-icons@1.0.3/css/scholar-icons.css" integrity="sha256-VY3hHVj/hNX3fYG6wtbA6TcKJQl7+FthzGSyIB64klY=" crossorigin="anonymous"> <link defer rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700|Material+Icons&amp;display=swap"> <link defer rel="stylesheet" href="/assets/css/jekyll-pygments-themes-github.css?v=591dab5a4e56573bf4ef7fd332894c99" media="" id="highlight_theme_light"> <link rel="shortcut icon" href="data:image/svg+xml,&lt;svg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20100%20100%22&gt;&lt;text%20y=%22.9em%22%20font-size=%2290%22&gt;%F0%9F%9A%80&lt;/text&gt;&lt;/svg&gt;"> <link rel="stylesheet" href="/assets/css/main.css?v=3116ba77db9ee1581d05bb3e86fbf7f1"> <link rel="canonical" href="https://jinkilee.github.io/blog/2026/attention-variations/"> <script src="/assets/js/theme.js?v=5286c3e4c334d0ecb8fc0c40ff4fa7ec"></script> <link defer rel="stylesheet" href="/assets/css/jekyll-pygments-themes-native.css?v=5847e5ed4a4568527aa6cfab446049ca" media="none" id="highlight_theme_dark"> <script>
+    initTheme();
+  </script> </head> <body class="fixed-top-nav sticky-bottom-footer"> <header> <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top" role="navigation"> <div class="container"> <a class="navbar-brand title font-weight-lighter" href="/"> <span class="font-weight-bold">Jinki</span> Lee </a> <button class="navbar-toggler collapsed navbar-toggler-main" type="button" data-nav-toggle="navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation"> <span class="sr-only">Toggle navigation</span> <span class="icon-bar top-bar"></span> <span class="icon-bar middle-bar"></span> <span class="icon-bar bottom-bar"></span> </button> <div class="collapse navbar-collapse navbar-collapse-main" id="navbarNav"> <ul class="navbar-nav navbar-menu-list flex-nowrap"> <li class="nav-item "> <a class="nav-link" href="/">about </a> </li> <li class="nav-item active"> <a class="nav-link" href="/blog/">blog </a> </li> <li class="nav-item "> <a class="nav-link" href="/publications/">publications </a> </li> <li class="nav-item "> <a class="nav-link" href="/portfolio/">portfolio </a> </li> <li class="nav-item "> <a class="nav-link" href="/cv/">cv </a> </li> <li class="nav-item"> <button id="search-toggle" type="button" title="Search" aria-label="Open search"> <span class="nav-link">ctrl k <i class="fa-solid fa-magnifying-glass"></i></span> </button> </li> <li class="toggle-container"> <button id="light-toggle" type="button" title="Change theme" aria-label="Change color theme"> <i class="fa-half-sun-moon" id="light-toggle-system"></i> <i class="fa-solid fa-moon" id="light-toggle-dark"></i> <i class="fa-solid fa-sun" id="light-toggle-light"></i> </button> </li> </ul> </div> </div> </nav> <progress id="progress" value="0"> <div class="progress-container"> <span class="progress-bar"></span> </div> </progress> </header> <div class="container mt-5" role="main"> <div class="post"> <header class="post-header"> <h1 class="post-title">Attention Variations (MHA, MQA, GQA)</h1> <p class="post-meta"> Created on December 21, 2026 </p> <p class="post-tags"> <a href="/blog/2026"> <i class="fa-solid fa-calendar fa-sm"></i> 2026 </a>   ·   <a href="/blog/tag/llm"> <i class="fa-solid fa-hashtag fa-sm"></i> llm</a>   <a href="/blog/tag/inference"> <i class="fa-solid fa-hashtag fa-sm"></i> inference</a>   ·   <a href="/blog/category/llm"> <i class="fa-solid fa-tag fa-sm"></i> llm</a> </p> </header> <article class="post-content"> <div id="markdown-content"> <p>어탠션 Variation에 대해서 공부해봤다. 가장 기본적인 어탠션(MHA)부터 약간의 변형이 어떤 형식으로 이루어지는지 방향을 알아보고 마지막에 뭔가 의문을 던져보고 글을 마무리하려고 한다.</p> <h4 id="가장-기본적인-어탠션">가장 기본적인 어탠션</h4> <p>Multi-Head Attention(MHA)로 Attention is All You Need 라는 엄청 유명한 논문의 구현체이다. 뭐가 Q이고, K이고, V인지 알아보기보다는 우선 여기에서 주어진 모델 아키택쳐 별로 shape이 어떤 식으로 출력되는지 알아보자.</p> <p>주어진 가정은 아래와 같다.</p> <ul> <li>inputs = 3 token [start, i, love]</li> <li>outputs = 2 token [you, end]</li> <li>num layers: 3</li> <li>num head : 8</li> <li>head dimension: 64</li> </ul> <p>위와 같은 가정에 대해서 MHA를 보면 아래와 같다.</p> <div class="text-center"> <img src="/assets/img/posts/attention-variations/mha.png" alt="Multi Head Attention 레이어 별 shape" class="img-fluid"> <div class="caption">[그림1] Multi Head Attention 레이어 별 shape</div> </div> <p>위 표에 대해서 잠깐 설명해보자. prefill 단계에서 Q를 보면 (1, 8, 3, 64)이다. (batch size, num_heads, num_input_tokens, head_dimension) 이렇게 된다. decode 단계에서 Q에서는 입력 토큰이 1개니까 Q가 (1, 8, 1, 64)이다. 그러면 Query가 의미하는 것이 무엇인지 알 수 있다. Query는 결국 지금 처리하고 있는 입력을 의미한다.</p> <p>자 그러면 이제 어탠션 연산시 사용되는 K, V 사이즈를 볼까? prefill 단계에서 K, V는 똑같이 (1, 8, 3, 64) 이다. 그런데 decode 단계에서는 (1, 8, 4, 64), (1, 8, 5, 64) 이렇게 토큰 하나씩 생성될 때마다 num_input_tokens가 하나씩 늘어난다. 그러면 K, V가 의미하는 것이 무엇인지 알 수 있다. Query와 K, V는 (Q @ K_t) @ V 이런식으로 연산이 되는데, (단, @는 메트릭스 곱 연산) 그 의미를 생각해보면 Query에 대해서 이전 입력들에 대해서 모두 cosine similarity를 구하는 셈이다. 그러면 Key와 Value의 역할을 알 수 있다. Key와 Value는 결국 Query와 비교하는 대상들이고, 그 대상들은 이전의 모든 토큰들이 된다. 그 과정을 모두 계산하는 것이 비효율적이기 때문에 Cache로 미리 계산해둔 것이 KV Cache인 것이다.</p> <h4 id="multi-query-attentionmqa와-group-query-attentiongqa">Multi Query Attention(MQA)와 Group Query Attention(GQA)</h4> <p>MQA에서는 헤드 당 있는 K, V를 하나의 K, V를 공유하는 형태로 바꾼다. 논문에서는 그렇게 해도 성능이 별로 안 떨어진다고 나온다. GQA는 “야, K, V 하나 공유하는건 좀 별로야. 헤드 마다 K, V가 필요한건 아니지만, 몇 개(group)정도는 필요해. 헤드 2개당 하나씩”</p> <div class="text-center"> <img src="/assets/img/posts/attention-variations/mqa.png" alt="Multi Query Attention 레이어 별 shape" class="img-fluid"> <div class="caption">[그림2] Multi Query Attention 레이어 별 shape</div> </div> <div class="text-center"> <img src="/assets/img/posts/attention-variations/gqa.png" alt="Group Query Attention 레이어 별 shape" class="img-fluid"> <div class="caption">[그림3] Group Query Attention 레이어 별 shape</div> </div> <p>KV Cache를 줄이기 위한 MQA, GQA의 방법은 꽤나 직관적인 방법이다. 그냥 KV Cache를 줄이자. 그런데 Multi Latent Attention에서는 압축하는 방법을 택한다.</p> <p>어탠션 Variation을 보고 K, V를 어떻게 하면 줄일 수 있을까 하는 연구원들의 노고를 볼 수 있다. 이거를 압축하는 방법으로 MLA 라는 variation도 있다. (deepseek v2에서 사용)</p> <h4 id="순간-생각났던-아이디어들">순간 생각났던 아이디어들</h4> <p>압축하는 방법이라고 하니 왠지 관심이 생긴다. jpeg 파일 역시 약간의 loss를 가정하고 HWC 형태로 decoding하니까… 꼭 모델에서 정확도 100%를 가정하지 말고, Loss가 있더라도, 그 Loss가 최대한 적으면 상관 없다는 방식으로 좀 생각해보면 KV Cache 등을 엄청 줄일 수 있겠다는 생각이 든다.</p> </div> </article> <br> <hr> <br> <h2 class="text-3xl font-semibold mb-4 mt-12">Enjoy Reading This Article?</h2> <p class="mb-2">Here are some more articles you might like to read next:</p> <ul class="list-disc pl-7 my-3 space-y-2 marker:text-[var(--global-theme-color)]"> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/flashinfer/">FlashInfer 읽어보기</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/pagedattention/">PagedAttention 읽어보기</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/distserve/">DistServe 읽어보기</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/blog/2026/docker-dev-environment/">How I use Docker for GPU/NPU dev environments</a> </li> </ul> </div> </div> <footer class="sticky-bottom mt-5" role="contentinfo"> <div class="container"> © Copyright 2026 Jinki Lee. Powered by <a href="https://jekyllrb.com/" target="_blank" rel="external nofollow noopener">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio" rel="external nofollow noopener" target="_blank">al-folio</a> theme. Hosted by <a href="https://pages.github.com/" target="_blank" rel="external nofollow noopener">GitHub Pages</a>. </div> </footer> <script>
+  window.alFolio = {
+    compatBootstrap: false
+  };
+</script> <script src="/assets/js/nav-toggle.js?v=141bd79a73ebc0f0b6ea58e440ae79fc"></script> <script defer src="https://cdn.jsdelivr.net/npm/masonry-layout@4.2.2/dist/masonry.pkgd.min.js" integrity="sha256-Nn1q/fx0H7SNLZMQ5Hw5JLaTRZp0yILA/FRexe19VdI=" crossorigin="anonymous"></script> <script defer src="https://cdn.jsdelivr.net/npm/imagesloaded@5.0.0/imagesloaded.pkgd.min.js" integrity="sha256-htrLFfZJ6v5udOG+3kNLINIKh2gvoKqwEhHYfTTMICc=" crossorigin="anonymous"></script> <script defer src="/assets/js/masonry.js?v=e49affc7bd2646f6acdad1dbe02c2359" type="text/javascript"></script> <script defer type="text/javascript" id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js" integrity="sha256-MASABpB4tYktI2Oitl4t+78w/lyA+D7b/s9GEP0JOGI=" crossorigin="anonymous"></script> <script src="/assets/al_math/js/mathjax-setup.js"></script> <script src="/assets/js/tooltips-setup.js?v=fe487e99db6c43751e6e7bdb2d6a0611"></script> <script src="/assets/js/no_defer.js?v=53b1b1a645525975c963ce8bf8bfefcf"></script> <script defer src="/assets/js/common.js?v=87baac90f765f2f3362dcf6aaf312a8a"></script> <script defer src="/assets/js/copy_code.js?v=c8a01c11a92744d44b093fc3bda915df" type="text/javascript"></script> <script defer src="/assets/js/jupyter_new_tab.js?v=896d254890d9b47f0281f63bfccf0dee"></script> <script defer src="https://cdn.jsdelivr.net/npm/medium-zoom@1.1.0/dist/medium-zoom.min.js" integrity="sha256-ZgMyDAIYDYGxbcpJcfUnYwNevG/xi9OHKaR/8GK+jWc=" crossorigin="anonymous"></script> <script defer src="/assets/al_img_tools/js/zoom.js"></script> <script defer src="/assets/js/progress-bar.js?v=499464c5c63ced6cf7ad62509f1e2610" type="text/javascript"></script> <script src="https://cdn.jsdelivr.net/npm/vanilla-back-to-top@7.2.1/dist/vanilla-back-to-top.min.js" integrity="sha256-uMJJ3EoTyfRBoTbR+lrfu1uRQ87RZG8AR3cVNuQVeFg=" crossorigin="anonymous"></script> <script>
+    addBackToTop();
+  </script> <script type="module" src="/assets/al_search/js/search/ninja-keys.min.js"></script> <ninja-keys hidebreadcrumbs noautoloadmdicons placeholder="Type to start searching"></ninja-keys> <script src="/assets/al_search/js/search-setup.js"></script> <script>
+// get the ninja-keys element
+const ninja = document.querySelector('ninja-keys');
+
+// add the home and posts menu items
+ninja.data = [{
+    id: "nav-about",
+    title: "about",
+    section: "Navigation",
+    handler: () => {
+      window.location.href = "/";
+    },
+  },{id: "nav-blog",
+          title: "blog",
+          description: "",
+          section: "Navigation",
+          handler: () => {
+            window.location.href = "/blog/";
+          },
+        },{id: "nav-publications",
+          title: "publications",
+          description: "books and papers in reverse chronological order.",
+          section: "Navigation",
+          handler: () => {
+            window.location.href = "/publications/";
+          },
+        },{id: "nav-portfolio",
+          title: "portfolio",
+          description: "Inference systems I have designed and optimized.",
+          section: "Navigation",
+          handler: () => {
+            window.location.href = "/portfolio/";
+          },
+        },{id: "nav-cv",
+          title: "cv",
+          description: "Download the PDF version with the button on the right.",
+          section: "Navigation",
+          handler: () => {
+            window.location.href = "/cv/";
+          },
+        },{id: "post-attention-variations-mha-mqa-gqa",
+        
+          title: "Attention Variations (MHA, MQA, GQA)",
+        
+        description: "MHA, MQA, GQA를 레이어별 Q, K, V shape으로 비교하며 KV Cache를 줄이는 방향 살펴보기",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/attention-variations/";
+          
+        },
+      },{id: "post-flashinfer-읽어보기",
+        
+          title: "FlashInfer 읽어보기",
+        
+        description: "BSR 포맷, Tensor Core, CUDA Graph/JIT로 LLM 어텐션 커널을 최적화하는 FlashInfer 논문 정리",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/flashinfer/";
+          
+        },
+      },{id: "post-pagedattention-읽어보기",
+        
+          title: "PagedAttention 읽어보기",
+        
+        description: "OS의 Virtual memory 개념을 KV Cache 관리에 적용한 LLM 서빙 논문 PagedAttention(vLLM) 정리",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/pagedattention/";
+          
+        },
+      },{id: "post-distserve-읽어보기",
+        
+          title: "DistServe 읽어보기",
+        
+        description: "프리필과 디코딩을 분리해 goodput을 최적화하는 LLM 서빙 논문 DistServe 정리",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/distserve/";
+          
+        },
+      },{id: "post-how-i-use-docker-for-gpu-npu-dev-environments",
+        
+          title: "How I use Docker for GPU/NPU dev environments",
+        
+        description: "versioned base images for GPU and NPU projects, and what comes next",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/blog/2026/docker-dev-environment/";
+          
+        },
+      },{id: "news-published-안녕-트랜스포머-hello-transformer-https-www-yes24-com-product-goods-110850423-a-book-on-the-transformer-architecture-from-first-principles-books",
+          title: 'Published [_안녕, 트랜스포머 (Hello, Transformer)_](https://www.yes24.com/product/goods/110850423), a book on the transformer architecture from first...',
+          description: "",
+          section: "News",},{id: "news-moved-this-site-to-al-folio-https-github-com-alshedivat-al-folio-new-posts-on-gpu-npu-inference-are-coming-rocket",
+          title: 'Moved this site to [al-folio](https://github.com/alshedivat/al-folio). New posts on GPU/NPU inference are coming. <img class="emoji" title=":rocket:" alt=":rocket:" src="https://github.githubassets.com/images/icons/emoji/unicode/1f680.png" height="20" width="20">...',
+          description: "",
+          section: "News",},{id: "projects-real-time-vlm-video-monitoring",
+          title: 'Real-Time VLM Video Monitoring',
+          description: "Prompt-driven detection over up to four live camera streams with a vision-language model on an 8 GB GPU.",
+          section: "Projects",handler: () => {
+              window.location.href = "/portfolio/1_realtime_vlm/";
+            },},{id: "projects-kv-cache-monitor",
+          title: 'KV Cache Monitor',
+          description: "Real-time per-GPU dashboard for vLLM serving that breaks GPU memory into model weights, KV cache and everything else.",
+          section: "Projects",handler: () => {
+              window.location.href = "/portfolio/2_kv_cache_monitor/";
+            },},{
+        id: 'social-email',
+        title: 'email',
+        section: 'Socials',
+        handler: () => {
+          window.open("mailto:%6A%69%6E%6B%69%6C%65%65%37%33@%67%6D%61%69%6C.%63%6F%6D", "_blank");
+        },
+      },{
+        id: 'social-github',
+        title: 'GitHub',
+        section: 'Socials',
+        handler: () => {
+          window.open("https://github.com/jinkilee", "_blank");
+        },
+      },{
+        id: 'social-linkedin',
+        title: 'LinkedIn',
+        section: 'Socials',
+        handler: () => {
+          window.open("https://www.linkedin.com/in/jinki-lee-355546b1", "_blank");
+        },
+      },{
+        id: 'social-cv',
+        title: 'CV',
+        section: 'Socials',
+        handler: () => {
+          window.open("/assets/pdf/JinkiLee-CV.pdf", "_blank");
+        },
+      },{
+        id: 'social-rss',
+        title: 'RSS Feed',
+        section: 'Socials',
+        handler: () => {
+          window.open("/feed.xml", "_blank");
+        },
+      },{
+      id: 'light-theme',
+      title: 'Change theme to light',
+      description: 'Change the theme of the site to Light',
+      section: 'Theme',
+      handler: () => {
+        setThemeSetting("light");
+      },
+    },
+    {
+      id: 'dark-theme',
+      title: 'Change theme to dark',
+      description: 'Change the theme of the site to Dark',
+      section: 'Theme',
+      handler: () => {
+        setThemeSetting("dark");
+      },
+    },
+    {
+      id: 'system-theme',
+      title: 'Use system default theme',
+      description: 'Change the theme of the site to System Default',
+      section: 'Theme',
+      handler: () => {
+        setThemeSetting("system");
+      },
+    },];
+
+</script> <script src="/assets/al_search/js/shortcut-key.js"></script> </body> </html>
